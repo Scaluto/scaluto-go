@@ -1,0 +1,1513 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scaluto API",
+    "version": "1.0.0",
+    "description": "The public, API-key-authenticated surface of Scaluto, mounted at /v1. See docs/api.md for the full human-readable reference. This document is the source of truth docs, SDKs and connector scaffolds are generated from; internal/openapi/openapi_test.go checks every /v1 route against it in CI, so it cannot silently drift."
+  },
+  "servers": [{ "url": "https://api.scaluto.com/v1" }],
+  "security": [{ "ApiKey": [] }],
+  "paths": {
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Who is calling, and in which workspace",
+        "tags": ["Account"],
+        "security": [{ "ApiKey": [] }, { "SessionCookie": [] }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/renders": {
+      "post": {
+        "operationId": "createRender",
+        "summary": "Render a template",
+        "tags": ["Renders"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateRenderRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Completed synchronously", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Render" } } } },
+          "201": { "description": "Completed synchronously", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Render" } } } },
+          "202": { "description": "Accepted, still processing", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Render" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "get": {
+        "operationId": "listRenders",
+        "summary": "List renders",
+        "tags": ["Renders"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "$ref": "#/components/parameters/ExternalIDFilter" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["processing", "completed", "failed"] } },
+          { "name": "template_id", "in": "query", "schema": { "type": "string" }, "description": "A template's prefixed id (tpl_...)" },
+          { "name": "created_after", "in": "query", "schema": { "type": "string", "format": "date-time" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenderList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/renders/{id}": {
+      "get": {
+        "operationId": "getRender",
+        "summary": "Retrieve a render",
+        "tags": ["Renders"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Render" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/files/{id}/{signature}": {
+      "get": {
+        "operationId": "getRenderFile",
+        "summary": "The signed link a render's url points at",
+        "tags": ["Renders"],
+        "security": [],
+        "parameters": [
+          { "$ref": "#/components/parameters/PathID" },
+          { "name": "signature", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "The rendered image", "content": { "image/png": {}, "image/jpeg": {}, "image/gif": {}, "image/webp": {} } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/templates": {
+      "get": {
+        "operationId": "listTemplates",
+        "summary": "List templates",
+        "tags": ["Templates"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Filter by name (substring match)" },
+          { "$ref": "#/components/parameters/ExternalIDFilter" }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TemplateList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createTemplate",
+        "summary": "Create a template",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateTemplateRequest" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Template" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/templates/{id}": {
+      "get": {
+        "operationId": "getTemplate",
+        "summary": "Retrieve a template, with its elements",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TemplateDetail" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updateTemplate",
+        "summary": "Update a template",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateTemplateRequest" } } } },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Template" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTemplate",
+        "summary": "Delete a template",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/templates/{id}/versions": {
+      "get": {
+        "operationId": "listTemplateVersions",
+        "summary": "List a template's versions",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TemplateVersionList" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/documents": {
+      "post": {
+        "operationId": "createDocument",
+        "summary": "Render a multi-page template as an async document job",
+        "description": "Always asynchronous. output.modes decides the format(s) — \"images\", \"pdf\", or both — independently of how many pages the job renders: a page is rendered once no matter how many modes ask for it, and a job's credits_used counts pages rendered, never pages times modes.",
+        "tags": ["Documents"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateDocumentRequest" } } }
+        },
+        "responses": {
+          "202": { "description": "Accepted, queued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Document" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/documents/{id}": {
+      "get": {
+        "operationId": "getDocument",
+        "summary": "Poll a document job",
+        "tags": ["Documents"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Document" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/documents/{id}/retry": {
+      "post": {
+        "operationId": "retryDocument",
+        "summary": "Retry a document job's failed pages",
+        "description": "Only pages still in a failed state are re-queued; pages that already succeeded are left exactly as they are.",
+        "tags": ["Documents"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Document" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "This document has no failed pages to retry" }
+        }
+      }
+    },
+    "/templates/import": {
+      "post": {
+        "operationId": "importTemplate",
+        "summary": "Save a pasted HTML document as a template",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ImportTemplateRequest" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Template" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/templates/generate": {
+      "post": {
+        "operationId": "generateTemplate",
+        "summary": "Turn a written brief into an unsaved design document",
+        "tags": ["Templates"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GenerateTemplateRequest" } } } },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TemplateDraft" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "description": "Generation is not configured for this deployment" }
+        }
+      }
+    },
+    "/assets": {
+      "get": {
+        "operationId": "listAssets",
+        "summary": "List assets",
+        "tags": ["Assets"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "$ref": "#/components/parameters/ExternalIDFilter" }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AssetList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createAsset",
+        "summary": "Upload an image asset",
+        "tags": ["Assets"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "metadata": { "type": "string", "description": "A JSON object of string values, as a form field" },
+                  "external_id": { "type": "string" }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Asset" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "413": { "description": "Upload is larger than the 10 MB limit" }
+        }
+      }
+    },
+    "/assets/{id}": {
+      "get": {
+        "operationId": "getAsset",
+        "summary": "Retrieve an asset, with a freshly presigned url",
+        "tags": ["Assets"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Asset" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAsset",
+        "summary": "Delete an asset",
+        "tags": ["Assets"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/workflows": {
+      "get": {
+        "operationId": "listWorkflows",
+        "summary": "List workflows",
+        "tags": ["Workflows"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "name": "template_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "enabled", "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkflowList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createWorkflow",
+        "summary": "Create a workflow (one webhook destination; no spreadsheet source)",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SaveWorkflowRequest" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Workflow" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/workflows/{id}": {
+      "get": {
+        "operationId": "getWorkflow",
+        "summary": "Retrieve a workflow, with its inputs",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkflowDetail" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updateWorkflow",
+        "summary": "Update a workflow (partial save)",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SaveWorkflowRequest" } } } },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Workflow" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWorkflow",
+        "summary": "Delete a workflow",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/workflows/{id}/pause": {
+      "post": {
+        "operationId": "pauseWorkflow",
+        "summary": "Pause a workflow",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Workflow" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/workflows/{id}/resume": {
+      "post": {
+        "operationId": "resumeWorkflow",
+        "summary": "Resume a paused workflow",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Workflow" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/workflows/{id}/runs": {
+      "post": {
+        "operationId": "triggerWorkflow",
+        "summary": "Run a workflow now",
+        "tags": ["Workflows"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "data": { "type": "object", "additionalProperties": { "type": "string" } } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Queued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkflowRun" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "The workflow is paused", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "get": {
+        "operationId": "listWorkflowRuns",
+        "summary": "List a workflow's runs",
+        "tags": ["Workflows"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PathID" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkflowRunList" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/workflows/{id}/runs/{run_id}": {
+      "get": {
+        "operationId": "getWorkflowRun",
+        "summary": "Retrieve a workflow run",
+        "tags": ["Workflows"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PathID" },
+          { "name": "run_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkflowRun" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/bulk-jobs": {
+      "get": {
+        "operationId": "listBulkJobs",
+        "summary": "List bulk render runs",
+        "tags": ["Bulk jobs"],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/StartingAfter" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkJobList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createBulkJob",
+        "summary": "Start a bulk render run from a CSV",
+        "tags": ["Bulk jobs"],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateBulkJobRequest" } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkJob" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/bulk-jobs/{id}": {
+      "get": {
+        "operationId": "getBulkJob",
+        "summary": "Retrieve a bulk render run",
+        "tags": ["Bulk jobs"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkJob" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updateBulkJob",
+        "summary": "Update a bulk run's status or failed count",
+        "tags": ["Bulk jobs"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "failed_count": { "type": "integer" },
+                  "status": { "type": "string", "enum": ["running", "stopped"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkJob" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteBulkJob",
+        "summary": "Delete a bulk render run, its history entry, its ledger rows and its stored objects",
+        "tags": ["Bulk jobs"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/bulk-jobs/{id}/complete": {
+      "post": {
+        "operationId": "completeBulkJob",
+        "summary": "Close a bulk run",
+        "tags": ["Bulk jobs"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkJob" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "summary": "List connections (read and test only — creating one needs a browser)",
+        "tags": ["Connections"],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ConnectionList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/connections/{id}/test": {
+      "post": {
+        "operationId": "testConnection",
+        "summary": "Test a connection against its service",
+        "tags": ["Connections"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": {
+            "description": "OK (check ok, not just the HTTP status)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean" }, "message": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List projects",
+        "tags": ["Projects"],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/StartingAfter" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/projects/{id}": {
+      "get": {
+        "operationId": "getProject",
+        "summary": "Retrieve a project",
+        "tags": ["Projects"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/projects/{id}/analytics": {
+      "get": {
+        "operationId": "getProjectAnalytics",
+        "summary": "Summarise a project's rendered work over a window",
+        "tags": ["Projects"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PathID" },
+          { "name": "days", "in": "query", "schema": { "type": "integer", "default": 30, "maximum": 365 } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectAnalytics" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/folders": {
+      "get": {
+        "operationId": "listFolders",
+        "summary": "List folders",
+        "tags": ["Folders"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "name": "project_id", "in": "query", "schema": { "type": "string" }, "description": "A project's prefixed id (prj_...)" }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FolderList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/folders/{id}": {
+      "get": {
+        "operationId": "getFolder",
+        "summary": "Retrieve a folder",
+        "tags": ["Folders"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Folder" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/fonts": {
+      "get": {
+        "operationId": "listFonts",
+        "summary": "List fonts a template's font_family may use",
+        "tags": ["Templates"],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FontList" } } } }
+        }
+      }
+    },
+    "/members": {
+      "get": {
+        "operationId": "listMembers",
+        "summary": "List workspace members",
+        "tags": ["Account"],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/StartingAfter" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MemberList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/audit-log": {
+      "get": {
+        "operationId": "listAuditLog",
+        "summary": "List the workspace's audit log",
+        "tags": ["Account"],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/StartingAfter" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuditEventList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/plan": {
+      "get": {
+        "operationId": "getPlan",
+        "summary": "This workspace's current plan, limits and renewal",
+        "tags": ["Account"],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/usage": {
+      "get": {
+        "operationId": "getUsage",
+        "summary": "Rendered images and credits spent, by day",
+        "tags": ["Account"],
+        "parameters": [
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "group_by", "in": "query", "schema": { "type": "string", "enum": ["day"] } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UsageDayList" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/credits/ledger": {
+      "get": {
+        "operationId": "getCreditsLedger",
+        "summary": "Paged credit movements",
+        "tags": ["Account"],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/StartingAfter" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LedgerEntryList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "listEvents",
+        "summary": "List events",
+        "tags": ["Events"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/StartingAfter" },
+          { "name": "type", "in": "query", "schema": { "type": "array", "items": { "type": "string" } }, "style": "form", "explode": true },
+          { "name": "created_after", "in": "query", "schema": { "type": "string", "format": "date-time" } },
+          { "name": "created_before", "in": "query", "schema": { "type": "string", "format": "date-time" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EventList" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/events/{id}": {
+      "get": {
+        "operationId": "getEvent",
+        "summary": "Retrieve an event",
+        "tags": ["Events"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Event" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/webhooks": {
+      "get": {
+        "operationId": "listWebhooks",
+        "summary": "List webhook endpoints",
+        "tags": ["Webhooks"],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEndpointList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createWebhook",
+        "summary": "Subscribe a webhook endpoint. Uniqueness key is (workspace, url): a retry with the same url returns the existing endpoint with 200, its events untouched.",
+        "tags": ["Webhooks"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookRequest" } } } },
+        "responses": {
+          "200": { "description": "A webhook already existed for this url; returned as-is", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEndpoint" } } } },
+          "201": { "description": "Created — the only response that includes secret", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEndpoint" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "webhook_limit: the workspace has reached its endpoint limit" }
+        }
+      }
+    },
+    "/webhooks/{id}": {
+      "patch": {
+        "operationId": "updateWebhook",
+        "summary": "Change a webhook endpoint's url, events, status or description",
+        "tags": ["Webhooks"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookRequest" } } } },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEndpoint" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWebhook",
+        "summary": "Unsubscribe a webhook endpoint (idempotent: deleting an already-gone id still answers 200)",
+        "tags": ["Webhooks"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "id": { "type": "string" }, "object": { "const": "webhook_endpoint" }, "deleted": { "const": true } }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/webhooks/{id}/rotate-secret": {
+      "post": {
+        "operationId": "rotateWebhookSecret",
+        "summary": "Issue a new signing secret; the old one keeps signing for 24 hours",
+        "tags": ["Webhooks"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": { "description": "OK — includes the new secret once", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEndpoint" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/webhooks/{id}/test": {
+      "post": {
+        "operationId": "testWebhook",
+        "summary": "Send a ping event with a sample body",
+        "tags": ["Webhooks"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }],
+        "responses": {
+          "200": {
+            "description": "OK (check ok, not just the HTTP status)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean" }, "status_code": { "type": "integer" }, "message": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/webhooks/{id}/deliveries": {
+      "get": {
+        "operationId": "listWebhookDeliveries",
+        "summary": "A webhook endpoint's delivery log",
+        "tags": ["Webhooks"],
+        "parameters": [{ "$ref": "#/components/parameters/PathID" }, { "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/StartingAfter" }],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookDeliveryList" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/webhooks/{id}/deliveries/{delivery_id}/redeliver": {
+      "post": {
+        "operationId": "redeliverWebhook",
+        "summary": "Send the same event again, as a new delivery",
+        "tags": ["Webhooks"],
+        "parameters": [
+          { "$ref": "#/components/parameters/PathID" },
+          { "name": "delivery_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Queued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookDelivery" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKey": { "type": "http", "scheme": "bearer", "description": "An scl_live_/scl_test_ API key. See docs/api.md#authentication-and-scopes for scopes." },
+      "SessionCookie": { "type": "apiKey", "in": "cookie", "name": "session", "description": "GET /v1/me only: the app's own login session, not available to third-party integrations." }
+    },
+    "parameters": {
+      "PathID": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "A prefixed object id, e.g. tpl_..., rnd_..., wf_..." },
+      "Limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 100 } },
+      "StartingAfter": { "name": "starting_after", "in": "query", "schema": { "type": "string" }, "description": "The next_cursor of a previous page" },
+      "ExternalIDFilter": { "name": "external_id", "in": "query", "schema": { "type": "string" } },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "schema": { "type": "string", "maxLength": 255 },
+        "description": "A repeat of the same key and body within 24 hours replays the original response (Idempotent-Replayed: true) instead of repeating the work."
+      }
+    },
+    "responses": {
+      "BadRequest": { "description": "invalid_request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Unauthorized": { "description": "unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Forbidden": { "description": "forbidden — the key or role lacks the needed scope or permission", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "NotFound": { "description": "not_found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Conflict": { "description": "conflict — e.g. a duplicate external_id or Idempotency-Key reuse with a different body", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "InsufficientCredits": { "description": "insufficient_credits", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "description": "Stable; new codes may be added, so treat an unknown one as the generic failure its HTTP status describes." },
+          "message": { "type": "string" },
+          "param": { "type": ["string", "null"] },
+          "request_id": { "type": ["string", "null"] }
+        },
+        "required": ["code", "message"]
+      },
+      "ErrorResponse": { "type": "object", "properties": { "error": { "$ref": "#/components/schemas/Error" } }, "required": ["error"] },
+
+      "Metadata": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Up to 20 keys, key up to 40 characters, value up to 500. Never interpreted by Scaluto." },
+
+      "Me": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "account" },
+          "workspace": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+          "key": { "type": ["object", "null"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "created_at": { "type": "string", "format": "date-time" } } },
+          "scopes": { "type": ["array", "null"], "items": { "type": "string" } },
+          "permissions": { "type": ["array", "null"], "items": { "type": "string" } },
+          "plan": { "type": "string" },
+          "credits_remaining": { "type": "integer" },
+          "credits_renew_at": { "type": "string", "format": "date-time" }
+        }
+      },
+
+      "RenderOutput": {
+        "type": "object",
+        "properties": {
+          "format": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "mode": { "type": "string", "enum": ["sync", "async"] },
+          "webhook_url": { "type": ["string", "null"] }
+        }
+      },
+      "Render": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "render" },
+          "status": { "type": "string", "enum": ["processing", "completed", "failed"] },
+          "output": { "$ref": "#/components/schemas/RenderOutput" },
+          "url": { "type": ["string", "null"] },
+          "expires_at": { "type": ["string", "null"], "format": "date-time" },
+          "credits_used": { "type": "integer" },
+          "credits_remaining": { "type": ["integer", "null"] },
+          "ignored_modifications": { "type": "array", "items": { "type": "string" } },
+          "error": { "type": ["object", "null"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "completed_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "RenderList": { "$ref": "#/components/schemas/_ListOf_Render" },
+      "DocumentPage": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "position": { "type": "integer" },
+          "status": { "type": "string", "enum": ["queued", "running", "succeeded", "failed"] },
+          "image_url": { "type": ["string", "null"] },
+          "error": { "type": ["string", "null"] }
+        }
+      },
+      "DocumentOutputs": {
+        "type": "object",
+        "properties": {
+          "pdf_url": { "type": ["string", "null"] },
+          "images": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "document_job" },
+          "status": { "type": "string", "enum": ["queued", "running", "partial", "succeeded", "failed"] },
+          "pages": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentPage" } },
+          "outputs": { "$ref": "#/components/schemas/DocumentOutputs" },
+          "credits_used": { "type": "integer" },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": ["string", "null"] },
+          "error": { "type": ["object", "null"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "completed_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "CreateDocumentRequest": {
+        "type": "object",
+        "properties": {
+          "template_id": { "description": "The template's number or id" },
+          "pages": { "type": "array", "items": { "type": "string" }, "description": "Page ids (pg_...) to render. Omit, or send an empty array, to render every visible page." },
+          "variables": {
+            "type": "object",
+            "properties": {
+              "global": { "type": "object", "description": "Applies to every page in this job." },
+              "pages": { "type": "object", "additionalProperties": { "type": "object" }, "description": "Keyed by page id (pg_...); overrides global for that one page." }
+            }
+          },
+          "output": {
+            "type": "object",
+            "properties": {
+              "modes": { "type": "array", "items": { "type": "string", "enum": ["images", "pdf"] }, "minItems": 1 }
+            },
+            "required": ["modes"]
+          },
+          "webhook_url": { "type": "string" },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": "string", "maxLength": 255 }
+        },
+        "required": ["template_id", "output"]
+      },
+      "CreateRenderRequest": {
+        "type": "object",
+        "properties": {
+          "template_id": { "description": "The template's number or id" },
+          "modifications": { "type": "object", "additionalProperties": true },
+          "output": {
+            "type": "object",
+            "properties": {
+              "format": { "type": "string" },
+              "mode": { "type": "string", "enum": ["sync", "async"] },
+              "webhook_url": { "type": ["string", "null"] }
+            }
+          },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": "string", "maxLength": 255 },
+          "force_regenerate": {
+            "type": "boolean",
+            "description": "Skip the shared render cache and always render fresh. Billed like any other render; becomes the new cached output for the next identical request."
+          }
+        },
+        "required": ["template_id"]
+      },
+
+      "Element": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["text", "image", "unknown"] },
+          "label": { "type": "string" },
+          "default": { "type": ["string", "null"] },
+          "properties": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Template": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "template" },
+          "name": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "thumbnail_url": { "type": ["string", "null"] },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "description": "One page of a template's document. No raw content (schema/html_structure) — the same thing the public API has never exposed for a single-page template either.",
+        "properties": {
+          "id": { "type": "string" },
+          "position": { "type": "integer" },
+          "name": { "type": ["string", "null"] },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "visible": { "type": "boolean" }
+        }
+      },
+      "TemplateDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Template" },
+          {
+            "type": "object",
+            "properties": {
+              "elements": { "type": "array", "items": { "$ref": "#/components/schemas/Element" }, "description": "Page 0's elements only — the single-page render path (POST /renders) only ever sees that page." },
+              "elements_known": { "type": "boolean" },
+              "pages": { "type": "array", "items": { "$ref": "#/components/schemas/Page" }, "description": "The whole document, position 0 included." }
+            }
+          }
+        ]
+      },
+      "TemplateList": { "$ref": "#/components/schemas/_ListOf_Template" },
+      "PageInput": {
+        "type": "object",
+        "description": "One page of a create/update request. Position is never sent: a save sends every page it wants the template to have, in order, and that order becomes each page's position.",
+        "properties": {
+          "name": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "schema": { "type": "object" },
+          "html_structure": { "type": "string" },
+          "visible": { "type": "boolean", "default": true }
+        }
+      },
+      "CreateTemplateRequest": {
+        "type": "object",
+        "description": "Pages, when non-empty, replaces html_structure/schema as the page source: a client that sends both is saving a multi-page document and pages wins.",
+        "properties": {
+          "name": { "type": "string" },
+          "html_structure": { "type": "string" },
+          "schema": { "type": "object" },
+          "pages": { "type": "array", "items": { "$ref": "#/components/schemas/PageInput" } },
+          "default_variables": { "type": "object" },
+          "global_variables": { "type": "object", "description": "Document-level defaults any page's layers may bind to." },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": "string", "maxLength": 255 }
+        },
+        "required": ["name"]
+      },
+      "UpdateTemplateRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "html_structure": { "type": "string" },
+          "schema": { "type": "object" },
+          "pages": { "type": "array", "items": { "$ref": "#/components/schemas/PageInput" } },
+          "default_variables": { "type": "object" },
+          "global_variables": { "type": ["object", "null"] },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": ["string", "null"], "maxLength": 255 }
+        }
+      },
+      "ImportTemplateRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "html_structure": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": "string", "maxLength": 255 }
+        },
+        "required": ["name", "html_structure"]
+      },
+      "GenerateTemplateRequest": {
+        "type": "object",
+        "properties": { "description": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" } },
+        "required": ["description"]
+      },
+      "TemplateDraft": {
+        "type": "object",
+        "description": "No id or object field: generating does not create a resource. Save the result with POST /v1/templates to keep it.",
+        "properties": {
+          "name": { "type": "string" },
+          "doc": { "type": "object" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "credits_used": { "type": "integer" },
+          "credits_remaining": { "type": "integer" },
+          "model": { "type": "string" }
+        }
+      },
+      "TemplateVersion": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "template_version" },
+          "version": { "type": "integer" },
+          "status": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "published_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "TemplateVersionList": { "$ref": "#/components/schemas/_ListOf_TemplateVersion" },
+
+      "Asset": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "asset" },
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "content_type": { "type": "string" },
+          "size_bytes": { "type": "integer" },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "external_id": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AssetList": { "$ref": "#/components/schemas/_ListOf_Asset" },
+
+      "WorkflowTrigger": { "type": "string", "enum": ["schedule", "webhook", "manual"] },
+      "Workflow": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "workflow" },
+          "name": { "type": "string" },
+          "template_id": { "type": "string" },
+          "template_name": { "type": "string" },
+          "format": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "trigger": { "$ref": "#/components/schemas/WorkflowTrigger" },
+          "enabled": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "WorkflowDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Workflow" },
+          { "type": "object", "properties": { "inputs": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "default": { "type": ["string", "null"] } } } } } }
+        ]
+      },
+      "WorkflowList": { "$ref": "#/components/schemas/_ListOf_Workflow" },
+      "SaveWorkflowRequest": {
+        "type": "object",
+        "description": "A deliberately narrower shape than the app's own save: one webhook destination, no spreadsheet source.",
+        "properties": {
+          "name": { "type": "string" },
+          "template_id": { "type": "string" },
+          "format": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "variables": { "type": "object" },
+          "trigger": { "$ref": "#/components/schemas/WorkflowTrigger" },
+          "schedule": { "type": "object" },
+          "timezone": { "type": "string" },
+          "destination_webhook_url": { "type": "string" },
+          "destination_headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "destination_secret": { "type": "string", "description": "Empty keeps the stored secret, \"-\" removes it" },
+          "enabled": { "type": "boolean" },
+          "hold_for_approval": { "type": "boolean" },
+          "rotate_trigger_token": { "type": "boolean" }
+        }
+      },
+      "WorkflowRun": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "workflow_run" },
+          "workflow_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["queued", "running", "delivering", "succeeded", "partial", "failed", "skipped"] },
+          "fired_by": { "type": "string", "enum": ["schedule", "manual", "webhook", "api", "test"] },
+          "render_id": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "completed_at": { "type": ["string", "null"], "format": "date-time" },
+          "error": { "type": ["string", "null"] }
+        }
+      },
+      "WorkflowRunList": { "$ref": "#/components/schemas/_ListOf_WorkflowRun" },
+
+      "BulkJob": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "bulk_job" },
+          "template_id": { "type": ["string", "null"] },
+          "template_name": { "type": "string" },
+          "file_name": { "type": "string" },
+          "format": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "total_records": { "type": "integer" },
+          "rendered_count": { "type": "integer" },
+          "failed_count": { "type": "integer" },
+          "status": { "type": "string", "enum": ["awaiting_approval", "rejected", "cancelled", "running", "stopped", "complete"] },
+          "folder_id": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "BulkJobList": { "$ref": "#/components/schemas/_ListOf_BulkJob" },
+      "CreateBulkJobRequest": {
+        "type": "object",
+        "properties": {
+          "template_id": { "type": "string" },
+          "file_name": { "type": "string" },
+          "format": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "csv": { "type": "string", "description": "The whole spreadsheet as CSV text" },
+          "folder_id": { "type": "string" }
+        },
+        "required": ["file_name", "csv"]
+      },
+
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "connection" },
+          "provider": { "type": "string" },
+          "label": { "type": "string" },
+          "account": { "type": "string" },
+          "status": { "type": "string" },
+          "last_error": { "type": "string" },
+          "expires_at": { "type": ["string", "null"], "format": "date-time" },
+          "shared": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ConnectionList": { "$ref": "#/components/schemas/_ListOf_Connection" },
+
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "project" },
+          "name": { "type": "string" },
+          "folder_count": { "type": "integer" },
+          "image_count": { "type": "integer" },
+          "last_render_at": { "type": ["string", "null"], "format": "date-time" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProjectList": { "$ref": "#/components/schemas/_ListOf_Project" },
+      "ProjectAnalytics": {
+        "type": "object",
+        "properties": {
+          "project": { "$ref": "#/components/schemas/Project" },
+          "since": { "type": "string", "format": "date-time" },
+          "until": { "type": "string", "format": "date-time" },
+          "days": { "type": "integer" },
+          "window": { "type": "object" },
+          "all_time": { "type": "object" },
+          "previous_window_images": { "type": "integer" },
+          "daily": { "type": "array", "items": { "type": "object" } },
+          "formats": { "type": "array", "items": { "type": "object" } },
+          "sources": { "type": "array", "items": { "type": "object" } },
+          "templates": { "type": "array", "items": { "type": "object", "properties": { "template_id": { "type": "string" }, "name": { "type": "string" }, "images": { "type": "integer" } } } }
+        }
+      },
+
+      "Folder": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "folder" },
+          "project_id": { "type": "string" },
+          "project_name": { "type": "string" },
+          "name": { "type": "string" },
+          "image_count": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "FolderList": { "$ref": "#/components/schemas/_ListOf_Folder" },
+
+      "Font": { "type": "object", "properties": { "family": { "type": "string" }, "category": { "type": "string" } } },
+      "FontList": { "$ref": "#/components/schemas/_ListOf_Font" },
+
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "member" },
+          "email": { "type": "string" },
+          "role": { "type": "string" },
+          "status": { "type": "string" },
+          "joined_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "MemberList": { "$ref": "#/components/schemas/_ListOf_Member" },
+
+      "AuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "audit_event" },
+          "actor_id": { "type": "string" },
+          "api_key_id": { "type": "string" },
+          "action": { "type": "string" },
+          "target_type": { "type": "string" },
+          "target_id": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AuditEventList": { "$ref": "#/components/schemas/_ListOf_AuditEvent" },
+
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "plan" },
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "monthly_credits": { "type": "integer" },
+          "credits_remaining": { "type": "integer" },
+          "renews_at": { "type": "string", "format": "date-time" },
+          "paid_through": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "UsageDay": { "type": "object", "properties": { "day": { "type": "string", "format": "date" }, "images": { "type": "integer" }, "credits": { "type": "integer" } } },
+      "UsageDayList": { "$ref": "#/components/schemas/_ListOf_UsageDay" },
+      "LedgerEntry": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "credit_ledger_entry" },
+          "delta": { "type": "integer" },
+          "pool": { "type": "string", "enum": ["grant", "topup", "overage"] },
+          "reason": { "type": "string" },
+          "ref_type": { "type": "string" },
+          "ref_id": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "LedgerEntryList": { "$ref": "#/components/schemas/_ListOf_LedgerEntry" },
+
+      "Event": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "event" },
+          "type": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "workspace_id": { "type": "string" },
+          "data": { "type": "object", "properties": { "object": { "type": "object" } } }
+        }
+      },
+      "EventList": { "$ref": "#/components/schemas/_ListOf_Event" },
+
+      "WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "webhook_endpoint" },
+          "url": { "type": "string" },
+          "events": { "type": "array", "items": { "type": "string" } },
+          "template_id": { "type": ["string", "null"] },
+          "description": { "type": "string" },
+          "status": { "type": "string", "enum": ["active", "disabled"] },
+          "secret": { "type": "string", "description": "whsec_...; present only on create and rotate-secret" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "WebhookEndpointList": { "$ref": "#/components/schemas/_ListOf_WebhookEndpoint" },
+      "CreateWebhookRequest": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string" },
+          "events": { "type": "array", "items": { "type": "string" } },
+          "template_id": { "type": ["string", "null"] },
+          "description": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["url", "events"]
+      },
+      "UpdateWebhookRequest": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string" },
+          "events": { "type": "array", "items": { "type": "string" } },
+          "status": { "type": "string", "enum": ["active", "disabled"] },
+          "description": { "type": "string", "maxLength": 200 }
+        }
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "object": { "const": "webhook_delivery" },
+          "event_id": { "type": "string" },
+          "event_type": { "type": "string" },
+          "status": { "type": "string", "enum": ["queued", "running", "succeeded", "failed"] },
+          "attempts": { "type": "integer" },
+          "http_status": { "type": ["integer", "null"] },
+          "error": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "started_at": { "type": ["string", "null"], "format": "date-time" },
+          "finished_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "WebhookDeliveryList": { "$ref": "#/components/schemas/_ListOf_WebhookDelivery" },
+
+      "_ListEnvelope": {
+        "type": "object",
+        "properties": {
+          "object": { "const": "list" },
+          "has_more": { "type": "boolean" },
+          "next_cursor": { "type": ["string", "null"] }
+        },
+        "required": ["object", "data", "has_more", "next_cursor"]
+      },
+      "_ListOf_Render": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Render" } } } }] },
+      "_ListOf_Template": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Template" } } } }] },
+      "_ListOf_TemplateVersion": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/TemplateVersion" } } } }] },
+      "_ListOf_Asset": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Asset" } } } }] },
+      "_ListOf_Workflow": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Workflow" } } } }] },
+      "_ListOf_WorkflowRun": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/WorkflowRun" } } } }] },
+      "_ListOf_BulkJob": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/BulkJob" } } } }] },
+      "_ListOf_Connection": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Connection" } } } }] },
+      "_ListOf_Project": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Project" } } } }] },
+      "_ListOf_Folder": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Folder" } } } }] },
+      "_ListOf_Font": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Font" } } } }] },
+      "_ListOf_Member": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Member" } } } }] },
+      "_ListOf_AuditEvent": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } } } }] },
+      "_ListOf_UsageDay": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/UsageDay" } } } }] },
+      "_ListOf_LedgerEntry": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/LedgerEntry" } } } }] },
+      "_ListOf_Event": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Event" } } } }] },
+      "_ListOf_WebhookEndpoint": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/WebhookEndpoint" } } } }] },
+      "_ListOf_WebhookDelivery": { "allOf": [{ "$ref": "#/components/schemas/_ListEnvelope" }, { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/WebhookDelivery" } } } }] }
+    }
+  }
+}

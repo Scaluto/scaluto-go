@@ -1,0 +1,79 @@
+name: Tag release
+
+# This workflow is NEVER triggered automatically — not by a push, not by a
+# merge, not on a schedule. It only ever runs when a maintainer manually
+# triggers it from the GitHub Actions UI ("Run workflow"), because a Go
+# module "releases" simply by pushing a semver git tag — there is no
+# separate npm/PyPI-style publish step, so without this guard a tag could
+# slip out far too easily. Tagging a release is always a deliberate,
+# human-triggered action.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to tag, without a leading "v" (e.g. 0.2.0). Must match CHANGELOG.md.'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  tag-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Validate version input
+        run: |
+          version="${{ inputs.version }}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::'$version' is not a valid semantic version (expected e.g. 0.2.0)"
+            exit 1
+          fi
+          if git rev-parse "v$version" >/dev/null 2>&1; then
+            echo "::error::tag v$version already exists"
+            exit 1
+          fi
+
+      - name: gofmt check
+        run: |
+          fmt_out="$(gofmt -l .)"
+          if [ -n "$fmt_out" ]; then
+            echo "The following files are not gofmt-clean:"
+            echo "$fmt_out"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: go build ./...
+
+      - name: go test
+        run: go test ./... -cover
+
+      - name: Create and push tag
+        run: |
+          version="${{ inputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$version" -m "v$version"
+          git push origin "v$version"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ inputs.version }}"
+          gh release create "v$version" \
+            --title "v$version" \
+            --generate-notes
